@@ -574,3 +574,61 @@ module.exports =
     console.log 'Result object: ' + util.inspect r, false, 10
     equ r.hasOwnProperty('SAMP'), true
     equ r.SAMP.hasOwnProperty('TAGN'), true)
+
+  # Regression test for issue #719: prototype chain property confusion
+  # Tags named after Object.prototype methods should parse correctly
+  'test prototype property names do not cause errors': skeleton({__xmlString: '<root><toString>value1</toString><valueOf>value2</valueOf><constructor>value3</constructor><hasOwnProperty>value4</hasOwnProperty></root>'}, (r) ->
+    console.log 'Result object: ' + util.inspect r, false, 10
+    # Verify all prototype-named tags parsed as strings, not functions
+    equ r.root.toString[0], 'value1'
+    equ r.root.valueOf[0], 'value2'
+    equ r.root.constructor[0], 'value3'
+    equ r.root.hasOwnProperty[0], 'value4'
+    # Verify no inherited functions leaked into the result
+    equ typeof r.root.toString[0], 'string'
+    equ typeof r.root.valueOf[0], 'string')
+
+  'test multiple prototype property tags parse correctly': skeleton({__xmlString: '<root><toString>a</toString><toString>b</toString></root>'}, (r) ->
+    console.log 'Result object: ' + util.inspect r, false, 10
+    # Multiple tags with prototype names should be collected into arrays
+    equ r.root.toString.length, 2
+    equ r.root.toString[0], 'a'
+    equ r.root.toString[1], 'b')
+
+  # CVE-2023-0842: a __proto__ element must not replace the prototype of the parsed objects
+  'test __proto__ child element does not pollute the prototype': skeleton({__xmlString: '<root><__proto__><polluted>yes</polluted></__proto__></root>'}, (r) ->
+    console.log 'Result object: ' + util.inspect r, false, 10
+    equ Object.getPrototypeOf(r.root), Object.prototype
+    equ Array.isArray(r.root), false
+    equ r.root.polluted, undefined
+    equ {}.polluted, undefined
+    equ {}.hasOwnProperty.call(r.root, '__proto__'), true
+    equ Object.getOwnPropertyDescriptor(r.root, '__proto__').value[0].polluted[0], 'yes')
+
+  'test __proto__ child element does not pollute the prototype without explicitArray': skeleton({__xmlString: '<root><__proto__><polluted>yes</polluted></__proto__></root>', explicitArray: false}, (r) ->
+    console.log 'Result object: ' + util.inspect r, false, 10
+    equ Object.getPrototypeOf(r.root), Object.prototype
+    equ Array.isArray(r.root), false
+    equ r.root.polluted, undefined
+    equ {}.polluted, undefined
+    equ {}.hasOwnProperty.call(r.root, '__proto__'), true
+    equ Object.getOwnPropertyDescriptor(r.root, '__proto__').value.polluted, 'yes')
+
+  'test __proto__ root element does not pollute the prototype': skeleton({__xmlString: '<__proto__><polluted>yes</polluted></__proto__>'}, (r) ->
+    console.log 'Result object: ' + util.inspect r, false, 10
+    equ Object.getPrototypeOf(r), Object.prototype
+    equ r.polluted, undefined
+    equ {}.polluted, undefined
+    equ {}.hasOwnProperty.call(r, '__proto__'), true
+    equ Object.getOwnPropertyDescriptor(r, '__proto__').value.polluted[0], 'yes')
+
+  'test __proto__ element does not pollute the prototype with explicitChildren and preserveChildrenOrder': skeleton({__xmlString: '<root><item><__proto__><polluted>yes</polluted></__proto__></item></root>', explicitChildren: true, preserveChildrenOrder: true}, (r) ->
+    console.log 'Result object: ' + util.inspect r, false, 10
+    equ Object.getPrototypeOf(r.root.item[0]), Object.prototype
+    equ Object.getPrototypeOf(r.root.$$[0]), Object.prototype
+    equ Array.isArray(r.root.$$[0]), false
+    equ r.root.$$[0]['#name'], 'item'
+    equ {}.polluted, undefined
+    equ {}.hasOwnProperty.call(r.root.item[0], '__proto__'), true
+    equ {}.hasOwnProperty.call(r.root.$$[0], '__proto__'), true
+    equ Object.getOwnPropertyDescriptor(r.root.$$[0], '__proto__').value[0].polluted[0], 'yes')
