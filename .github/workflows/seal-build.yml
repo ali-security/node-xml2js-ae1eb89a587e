@@ -1,0 +1,25 @@
+name: seal-build
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '6.2.2'
+      - name: Pack
+        run: |
+          node --version
+          npm --version
+          npm pack
+          tar tzvf xml2js-0.4.17.tgz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xml2js-0.4.17
+          path: xml2js-0.4.17.tgz
+          if-no-files-found: error

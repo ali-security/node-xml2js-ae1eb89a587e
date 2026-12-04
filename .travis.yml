@@ -1,12 +1,18 @@
 language: node_js
 
 node_js:
+  - "6"
   - "0.10"
   - "0.12"
   - "4.0"
   - "4.1"
   - iojs
 
-after_success: npm run coveralls
+before_install:
+  - npm config set registry https://:2016-07-05T16%3A43%3A58.561Z@time-machines-npm.sealsecurity.io/
+
+script:
+  - bash -o pipefail -c 'npm test 2>&1 | tee zap-output.log'
+  - 'echo "zap summary ($(node --version)): $(grep -c "\.\.\. passed$" zap-output.log) passed, $(grep -c "\.\.\. .*failed" zap-output.log) failed, 0 skipped (zap has no skip mechanism)"'
 
 sudo: false
